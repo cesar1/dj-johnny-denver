@@ -57,7 +57,7 @@ The static assets are served globally via CloudFront over HTTPS; the booking for
 ## Highlights
 
 ### Front end
-- **Hand-written, dependency-free JavaScript** — scroll-triggered reveal animations via `IntersectionObserver`, a procedurally generated animated audio-equalizer hero, smooth-scroll navigation, and a mobile nav that collapses on selection.
+- **Hand-written, dependency-free JavaScript** — an event picker that recolors the page, swaps the hero photo, and pre-fills the booking form; per-field form errors; and a phone contact bar that steps aside for the form.
 - **Accessibility first** — semantic landmarks, ARIA labels, keyboard-navigable controls, and WCAG AA contrast targets.
 - **Performance-minded** — CDN-loaded Bootstrap/fonts, `defer`ed scripts, lazy-loaded imagery, and a lean asset budget for fast first paint.
 - **Mobile-first responsive** design built on a custom CSS design-token system (colors, spacing, typography defined once in `:root`).
@@ -83,7 +83,7 @@ The static assets are served globally via CloudFront over HTTPS; the booking for
 
 ```
 .
-├── index.html                       # Single-page site (hero, about, services, gallery, contact)
+├── index.html                       # Single-page site (hero + event picker, equipment, about, gallery, booking)
 ├── error.html                       # Branded 404 / error page
 ├── css/
 │   └── styles.css                   # Custom styles + design tokens layered on Bootstrap

@@ -1,196 +1,243 @@
 /**
- * DJ Johnny — main.js
+ * DJ Johnny: event picker and booking form
  * djjohnnydenver.com
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+  const root = document.documentElement;
+  const find = (selector) => document.querySelector(selector);
 
-  // ── NAV: add .scrolled class on scroll ──────────────────────────
-  const nav = document.getElementById('main-nav');
-
-  const handleNavScroll = () => {
-    nav?.classList.toggle('scrolled', window.scrollY > 24);
+  // ── Event picker ────────────────────────────────────────────────
+  // Keys match the form's event_type values, which the Lambda validates
+  const EVENTS = {
+    wedding: {
+      color: '#a3127a',
+      title: 'Tu boda,', heading: 'Para tu boda', book: 'Reservar mi boda',
+      included: ['Música para la ceremonia', 'Sets para el cóctel', 'Recepción y primer baile', 'Playlist hecha contigo'],
+    },
+    quinceanera: {
+      color: '#5b1fa6',
+      title: 'Tu quinceañera,', heading: 'Para tu quinceañera', book: 'Reservar mi quinceañera',
+      included: ['Música para el vals', 'Sonido y luces LED', 'Micrófono para brindis', 'De ritmos latinos a Top 40'],
+    },
+    nightclub: {
+      color: '#1238b0',
+      title: 'Tu club,', heading: 'Para tu club', book: 'Reservar para mi club',
+      included: ['Residencias en discotecas', 'Eventos en bares y lounges', 'Sets en festivales', 'Presentaciones especiales'],
+    },
+    corporate: {
+      color: '#0b6b34',
+      title: 'Tu evento,', heading: 'Para tu empresa', book: 'Reservar mi evento',
+      included: ['Fiestas de empresa', 'Lanzamientos de productos', 'Galas de premios', 'Eventos de team building'],
+    },
   };
 
-  window.addEventListener('scroll', handleNavScroll, { passive: true });
-  handleNavScroll(); // run once on load
+  const photos = [...document.querySelectorAll('[data-photo]')];
+  const pickerInputs = [...document.querySelectorAll('input[name="event"]')];
+  const themeColor = find('meta[name="theme-color"]');
+  const eventType = find('#event-type');
 
-
-  // ── EQUALIZER BARS: generate random animated bars in hero ────────
-  const eqContainer = document.querySelector('.hero__equalizer');
-
-  if (eqContainer) {
-    const BAR_COUNT = 72;
-
-    for (let i = 0; i < BAR_COUNT; i++) {
-      const bar = document.createElement('div');
-      bar.className = 'eq-bar';
-
-      const lo  = (Math.random() * 5  + 2).toFixed(1);
-      const hi  = (Math.random() * 56 + 8).toFixed(1);
-      const dur = (Math.random() * 0.55 + 0.38).toFixed(2);
-      const d   = (Math.random() * 0.9).toFixed(2);
-
-      bar.style.setProperty('--lo', `${lo}px`);
-      bar.style.setProperty('--hi', `${hi}px`);
-      bar.style.setProperty('--dur', `${dur}s`);
-      bar.style.setProperty('--d', `${d}s`);
-
-      // Occasional purple accent bars
-      if (i % 9 === 0) {
-        bar.style.background = 'var(--purple)';
-      }
-
-      eqContainer.appendChild(bar);
+  const loadPhoto = (picture) => {
+    const source = picture.querySelector('source[data-srcset]');
+    const img = picture.querySelector('img[data-src]');
+    if (source) {
+      source.srcset = source.dataset.srcset;
+      source.removeAttribute('data-srcset');
     }
-  }
+    if (img) {
+      img.src = img.dataset.src;
+      img.removeAttribute('data-src');
+    }
+  };
 
+  // Keep the current photo up until the next one is ready, so the hero never goes blank
+  const showPhoto = async (key) => {
+    const next = photos.find((picture) => picture.dataset.photo === key);
+    loadPhoto(next);
+    try {
+      await next.querySelector('img').decode();
+    } catch {
+      // A photo that fails to load still switches; the room color shows behind it
+    }
+    if (root.dataset.event !== key) return; // a newer choice won
 
-  // ── SCROLL REVEAL: IntersectionObserver for .reveal elements ────
-  const revealEls = document.querySelectorAll('.reveal');
+    photos.forEach((picture) => {
+      const isLit = picture === next;
+      picture.classList.toggle('is-lit', isLit);
+      if (isLit) picture.removeAttribute('aria-hidden');
+      else picture.setAttribute('aria-hidden', 'true');
+    });
+  };
 
-  if (revealEls.length > 0) {
-    const revealObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('in-view');
-            revealObserver.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.1, rootMargin: '0px 0px -40px 0px' }
-    );
+  const selectEvent = (key, { announce = false } = {}) => {
+    const event = EVENTS[key];
+    if (!event) return;
 
-    revealEls.forEach((el) => revealObserver.observe(el));
-  }
+    root.dataset.event = key;
+    if (themeColor) themeColor.content = event.color;
 
+    showPhoto(key);
 
-  // ── SMOOTH SCROLL + mobile nav close ────────────────────────────
-  document.querySelectorAll('a[href^="#"]').forEach((link) => {
-    link.addEventListener('click', (e) => {
-      const targetId = link.getAttribute('href');
-      if (targetId === '#') return;
+    pickerInputs.forEach((input) => { input.checked = input.value === key; });
+    find('[data-title]').textContent = event.title;
+    find('[data-included-title]').textContent = event.heading;
+    find('[data-book]').textContent = event.book;
+    find('[data-included]').replaceChildren(...event.included.map((text) => {
+      const item = document.createElement('li');
+      item.textContent = text;
+      return item;
+    }));
+    if (announce) {
+      find('[data-status]').textContent = `${event.heading}: ${event.included.join(', ')}`;
+    }
+  };
 
-      const target = document.querySelector(targetId);
-      if (!target) return;
-
-      e.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth' });
-
-      // Close Bootstrap mobile nav if open
-      const navCollapse = document.getElementById('navMenu');
-      if (navCollapse?.classList.contains('show')) {
-        const bsCollapse = bootstrap.Collapse.getInstance(navCollapse);
-        bsCollapse?.hide();
+  pickerInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      selectEvent(input.value, { announce: true });
+      if (eventType) {
+        eventType.value = input.value;
+        setFieldError(eventType, '');
       }
     });
   });
 
+  // Booking from the hero carries the chosen event into the form
+  find('[data-book]').addEventListener('click', () => {
+    if (!eventType) return;
+    eventType.value = root.dataset.event;
+    setFieldError(eventType, '');
+  });
 
-  // ── BOOKING FORM: validation + submit to booking API ─────────────
-  // Public API Gateway endpoint (no secret — safe to commit).
-  // Set this to the ApiEndpoint printed by `aws apigatewayv2 create-api`.
-  // See infra/README.md for the full backend setup.
-  const BOOKING_API_URL = 'https://8w2e2k3fe8.execute-api.us-west-2.amazonaws.com';
+  // The form can change the event too. Types without their own photo keep the current one.
+  eventType?.addEventListener('change', () => selectEvent(eventType.value));
 
-  const form       = document.getElementById('booking-form');
-  const successMsg = document.getElementById('form-success');
-  const errorMsg   = document.getElementById('form-error');
-
-  if (form && successMsg) {
-
-    // Prevent picking a past date in the event-date field
-    const dateField = form.querySelector('#event-date');
-    if (dateField) dateField.min = new Date().toISOString().split('T')[0];
-
-    // Clear invalid state on user input
-    form.querySelectorAll('.form-control').forEach((field) => {
-      field.addEventListener('input', () => {
-        field.classList.remove('is-invalid');
-      });
-    });
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      successMsg.hidden = true;
-      if (errorMsg) errorMsg.hidden = true;
-
-      let isValid = true;
-
-      // Required fields
-      form.querySelectorAll('[required]').forEach((field) => {
-        field.classList.remove('is-invalid');
-        if (!field.value.trim()) {
-          field.classList.add('is-invalid');
-          isValid = false;
-        }
-      });
-
-      // Email format
-      const emailField = form.querySelector('#email');
-      if (emailField?.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailField.value)) {
-        emailField.classList.add('is-invalid');
-        isValid = false;
-      }
-
-      if (!isValid) {
-        // Scroll to first invalid field
-        const firstInvalid = form.querySelector('.is-invalid');
-        firstInvalid?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-      }
-
-      // Submit to the booking API (API Gateway → Lambda → DynamoDB + SES)
-      const submitBtn = form.querySelector('.btn--submit');
-      const btnText   = submitBtn?.querySelector('.btn-text');
-      const btnIcon   = submitBtn?.querySelector('.btn-icon');
-
-      const setLoading = (loading) => {
-        if (submitBtn) submitBtn.disabled = loading;
-        if (btnText)   btnText.textContent = loading ? 'Enviando…' : 'Enviar Solicitud de Reserva';
-        if (btnIcon)   btnIcon.style.opacity = loading ? '0.5' : '';
-      };
-
-      // Map form fields to the snake_case keys the Lambda expects.
-      // `website` is the honeypot — always empty for real users.
-      const payload = {
-        name:       form.querySelector('#name').value.trim(),
-        email:      form.querySelector('#email').value.trim(),
-        phone:      form.querySelector('#phone').value.trim(),
-        event_date: form.querySelector('#event-date').value,
-        event_type: form.querySelector('#event-type').value,
-        venue:      form.querySelector('#venue').value.trim(),
-        message:    form.querySelector('#message').value.trim(),
-        website:    form.querySelector('#website')?.value.trim() ?? '',
-      };
-
-      setLoading(true);
-
-      try {
-        const res = await fetch(BOOKING_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-
-        if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-
-        // Success — clear the form and confirm
-        form.reset();
-        form.querySelectorAll('.is-invalid').forEach((f) => f.classList.remove('is-invalid'));
-        successMsg.hidden = false;
-        successMsg.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      } catch (err) {
-        console.error('Booking submit failed:', err);
-        if (errorMsg) {
-          errorMsg.hidden = false;
-          errorMsg.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-      } finally {
-        setLoading(false);
-      }
-    });
+  // Browsers may restore an earlier choice on reload, so match the page to it
+  const restored = pickerInputs.find((input) => input.checked)?.value;
+  if (restored && restored !== root.dataset.event) {
+    selectEvent(restored);
+    if (eventType) eventType.value = restored;
   }
 
+  // Fetch the other photos once someone reaches for the picker, not on every visit
+  const loadRemainingPhotos = () => photos.forEach(loadPhoto);
+  ['pointerover', 'focusin'].forEach((type) => {
+    find('.picker').addEventListener(type, loadRemainingPhotos, { once: true });
+  });
+
+  // ── Phone contact bar: step aside while the form is on screen ───
+  const quickBar = find('.quick-bar');
+  const contact = find('#contact');
+  if (quickBar && contact && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      quickBar.classList.toggle('is-hidden', entry.isIntersecting);
+    }, { rootMargin: '0px 0px -30% 0px' }).observe(contact);
+  }
+
+  // ── Booking form ────────────────────────────────────────────────
+  // Public API Gateway endpoint (no secret, safe to commit).
+  // See infra/README.md for the backend setup.
+  const BOOKING_API_URL = 'https://8w2e2k3fe8.execute-api.us-west-2.amazonaws.com';
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  const form = find('#booking-form');
+  const successPanel = find('#form-success');
+  const errorPanel = find('#form-error');
+
+  function setFieldError(field, message) {
+    const error = document.getElementById(`${field.id}-error`);
+    if (!error) return;
+    error.textContent = message;
+    error.hidden = !message;
+    if (message) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+  }
+
+  if (!form || !successPanel || !errorPanel) return;
+
+  // Local date, not UTC: in the Denver evening, UTC is already tomorrow
+  const today = () => {
+    const now = new Date();
+    const pad = (number) => String(number).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  };
+
+  const dateField = form.querySelector('#event-date');
+  const emailField = form.querySelector('#email');
+  const requiredFields = [...form.querySelectorAll('[required]')];
+  dateField.min = today();
+
+  const errorFor = (field) => {
+    const value = field.value.trim();
+    if (!value) return field.dataset.missing;
+    if (field === emailField && !EMAIL_PATTERN.test(value)) {
+      return 'Revisa el correo. Debe verse así: nombre@ejemplo.com';
+    }
+    if (field === dateField && value < today()) return 'Elige una fecha de hoy en adelante.';
+    return '';
+  };
+
+  // Once a field shows an error, clear it as soon as the value is fixed
+  requiredFields.forEach((field) => {
+    field.addEventListener('input', () => {
+      if (field.hasAttribute('aria-invalid')) setFieldError(field, errorFor(field));
+    });
+  });
+
+  const submitButton = form.querySelector('.booking-form__submit');
+  const setSending = (isSending) => {
+    submitButton.disabled = isSending;
+    submitButton.textContent = isSending ? 'Enviando…' : 'Enviar solicitud';
+  };
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorPanel.hidden = true;
+
+    requiredFields.forEach((field) => setFieldError(field, errorFor(field)));
+    const firstInvalid = requiredFields.find((field) => field.hasAttribute('aria-invalid'));
+    if (firstInvalid) {
+      firstInvalid.focus();
+      return;
+    }
+
+    const valueOf = (selector) => form.querySelector(selector)?.value.trim() ?? '';
+    // Keys are the snake_case names the Lambda expects; `website` is the honeypot
+    const payload = {
+      name: valueOf('#name'),
+      email: valueOf('#email'),
+      phone: valueOf('#phone'),
+      event_date: valueOf('#event-date'),
+      event_type: valueOf('#event-type'),
+      venue: valueOf('#venue'),
+      message: valueOf('#message'),
+      website: valueOf('#website'),
+    };
+
+    setSending(true);
+    try {
+      const response = await fetch(BOOKING_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+
+      form.reset();
+      form.hidden = true;
+      successPanel.hidden = false;
+      successPanel.focus();
+    } catch (error) {
+      console.error('Booking submit failed:', error);
+      errorPanel.hidden = false;
+    } finally {
+      setSending(false);
+    }
+  });
+
+  find('#form-again')?.addEventListener('click', () => {
+    successPanel.hidden = true;
+    form.hidden = false;
+    form.querySelector('#event-type').focus();
+  });
 });
