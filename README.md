@@ -6,7 +6,7 @@ A **production**, fully responsive marketing site for a professional event DJ, b
 
 <p align="center">
   <a href="https://djjohnnydenver.com">
-    <img src="docs/preview.png" alt="DJ Johnny Denver landing page — hero section" width="800">
+    <img src="docs/preview.png" alt="DJ Johnny Denver landing page: hero with the event picker set to Boda" width="800">
   </a>
 </p>
 
